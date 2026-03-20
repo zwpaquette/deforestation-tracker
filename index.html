@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Deforestation Time-Series Tracker | Amazon Basin</title>
+
+    <!-- Leaflet CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <!-- Leaflet.timeline -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet.timeline@1.2.1/dist/leaflet.timeline.css"
+    />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+    />
+
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <!-- ═══════════════════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════════════════════ -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo">
+          <span class="logo-icon">🌳</span>
+          <div>
+            <div class="logo-title">Deforestation Tracker</div>
+            <div class="logo-sub">Amazon Basin · 2000 – 2024</div>
+          </div>
+        </div>
+      </div>
+      <nav class="header-nav">
+        <button class="nav-btn active" data-panel="map">Map</button>
+        <button class="nav-btn" data-panel="charts">Charts</button>
+        <button class="nav-btn" data-panel="compare">Year Compare</button>
+        <button class="nav-btn" data-panel="about">About</button>
+      </nav>
+      <div class="header-right">
+        <div class="stat-chip" id="headerLossChip">
+          <span class="chip-label">Total Forest Loss</span>
+          <span class="chip-value" id="totalLossValue">—</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+     MAP PANEL
+════════════════════════════════════════════════════════════════ -->
+    <div id="panel-map" class="panel active">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <section class="sidebar-section">
+          <h3 class="sidebar-title">Year Selection</h3>
+          <div class="year-slider-wrap">
+            <input
+              type="range"
+              id="yearSlider"
+              class="year-slider"
+              min="2000"
+              max="2024"
+              step="1"
+              value="2020"
+            />
+            <div class="year-labels">
+              <span>2000</span><span id="currentYearLabel">2020</span
+              ><span>2024</span>
+            </div>
+          </div>
+          <div class="playback-controls">
+            <button id="btnStepBack" title="Step back">&#9664;</button>
+            <button id="btnPlay" title="Play/Pause">&#9654; Play</button>
+            <button id="btnStepFwd" title="Step forward">&#9654;</button>
+            <button id="btnReset" title="Reset">&#8635;</button>
+          </div>
+        </section>
+
+        <section class="sidebar-section">
+          <h3 class="sidebar-title">Map Layers</h3>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkForestCover" checked />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Forest Cover</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkDeforestation" checked />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Deforestation Alerts</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkRegrowth" />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Forest Regrowth</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkProtected" />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Protected Areas</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkIndigenous" />
+            <span class="toggle-track"></span>
+            <span class="toggle-label">Indigenous Territories</span>
+          </label>
+        </section>
+
+        <section class="sidebar-section">
+          <h3 class="sidebar-title">Basemap</h3>
+          <div class="basemap-grid" id="basemapGrid">
+            <button class="basemap-btn active" data-bm="satellite">
+              Satellite
+            </button>
+            <button class="basemap-btn" data-bm="osm">Streets</button>
+            <button class="basemap-btn" data-bm="topo">Terrain</button>
+            <button class="basemap-btn" data-bm="dark">Dark</button>
+          </div>
+        </section>
+
+        <section class="sidebar-section">
+          <h3 class="sidebar-title">
+            Statistics – <span id="statYearLabel">2020</span>
+          </h3>
+          <div class="stat-list">
+            <div class="stat-row">
+              <span class="stat-label">Forest Cover</span>
+              <span class="stat-value green" id="statForestCover">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Annual Loss</span>
+              <span class="stat-value red" id="statAnnualLoss">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Cumulative Loss</span>
+              <span class="stat-value red" id="statCumLoss">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Loss Rate</span>
+              <span class="stat-value orange" id="statLossRate">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Hotspot Count</span>
+              <span class="stat-value orange" id="statHotspots">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Regrowth</span>
+              <span class="stat-value green" id="statRegrowth">—</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="sidebar-section">
+          <h3 class="sidebar-title">Driver Breakdown</h3>
+          <canvas id="driverPieChart" style="max-height: 180px"></canvas>
+        </section>
+      </aside>
+
+      <!-- Map container -->
+      <div id="map"></div>
+
+      <!-- Map toolbar -->
+      <div class="map-toolbar">
+        <button class="tool-btn" id="btnMeasure" title="Measure area">
+          📐
+        </button>
+        <button class="tool-btn" id="btnSearch" title="Search location">
+          🔍
+        </button>
+        <button class="tool-btn" id="btnExport" title="Export data">⬇</button>
+        <button class="tool-btn" id="btnFullscreen" title="Fullscreen">
+          ⛶
+        </button>
+      </div>
+
+      <!-- Timeline bar at bottom -->
+      <div class="timeline-bar">
+        <div class="timeline-track" id="timelineTrack">
+          <div class="timeline-progress" id="timelineProgress"></div>
+          <div class="timeline-thumb" id="timelineThumb"></div>
+        </div>
+        <div class="timeline-ticks" id="timelineTicks"></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+     CHARTS PANEL
+════════════════════════════════════════════════════════════════ -->
+    <div id="panel-charts" class="panel">
+      <div class="charts-container">
+        <div class="charts-header">
+          <h2>Deforestation Time-Series Analysis</h2>
+          <p>Amazon Basin · 2000 – 2024 · Area loss in thousand km² per year</p>
+        </div>
+
+        <div class="chart-grid">
+          <div class="chart-card wide">
+            <div class="chart-card-header">
+              <h3>Annual Forest Loss (2000–2024)</h3>
+              <div class="chart-controls">
+                <button class="chart-ctrl-btn active" data-metric="loss_km2">
+                  Area (km²)
+                </button>
+                <button class="chart-ctrl-btn" data-metric="loss_pct">
+                  % Forest
+                </button>
+              </div>
+            </div>
+            <canvas id="annualLossChart"></canvas>
+          </div>
+
+          <div class="chart-card">
+            <h3>Cumulative Forest Loss</h3>
+            <canvas id="cumulativeLossChart"></canvas>
+          </div>
+
+          <div class="chart-card">
+            <h3>Deforestation by Driver</h3>
+            <canvas id="driverStackedChart"></canvas>
+          </div>
+
+          <div class="chart-card wide">
+            <h3>Country-Level Comparison (Amazon Basin Nations)</h3>
+            <canvas id="countryCompareChart"></canvas>
+          </div>
+
+          <div class="chart-card">
+            <h3>Seasonal Pattern (Monthly Average)</h3>
+            <canvas id="seasonalChart"></canvas>
+          </div>
+
+          <div class="chart-card">
+            <h3>NDVI Trend vs Forest Loss Correlation</h3>
+            <canvas id="ndviLossScatterChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+     YEAR COMPARE PANEL
+════════════════════════════════════════════════════════════════ -->
+    <div id="panel-compare" class="panel">
+      <div class="compare-container">
+        <div class="compare-header">
+          <h2>Side-by-Side Year Comparison</h2>
+          <div class="compare-year-selectors">
+            <div class="year-select-wrap">
+              <label>Year A</label>
+              <select id="yearSelectA" class="year-select">
+                <!-- populated by JS -->
+              </select>
+            </div>
+            <div class="vs-badge">VS</div>
+            <div class="year-select-wrap">
+              <label>Year B</label>
+              <select id="yearSelectB" class="year-select">
+                <!-- populated by JS -->
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-maps">
+          <div class="compare-map-wrap">
+            <div class="compare-map-label" id="labelA">2000</div>
+            <div id="mapA" class="compare-map"></div>
+          </div>
+          <div class="compare-divider">
+            <div class="compare-sync-badge">🔗 Sync</div>
+          </div>
+          <div class="compare-map-wrap">
+            <div class="compare-map-label" id="labelB">2024</div>
+            <div id="mapB" class="compare-map"></div>
+          </div>
+        </div>
+
+        <div class="compare-stats-grid">
+          <div class="compare-stat-card">
+            <div class="csc-label">Forest Cover Year A</div>
+            <div class="csc-value green" id="cscForestA">—</div>
+          </div>
+          <div class="compare-stat-card">
+            <div class="csc-label">Forest Cover Year B</div>
+            <div class="csc-value green" id="cscForestB">—</div>
+          </div>
+          <div class="compare-stat-card">
+            <div class="csc-label">Net Change</div>
+            <div class="csc-value" id="cscNetChange">—</div>
+          </div>
+          <div class="compare-stat-card">
+            <div class="csc-label">Change Rate (%/yr)</div>
+            <div class="csc-value" id="cscRate">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+     ABOUT PANEL
+════════════════════════════════════════════════════════════════ -->
+    <div id="panel-about" class="panel">
+      <div class="about-container">
+        <h2>About This Tool</h2>
+
+        <div class="about-grid">
+          <div class="about-card">
+            <div class="about-icon">🛰️</div>
+            <h3>Data Sources</h3>
+            <p>
+              Annual deforestation data is derived from Hansen/UMD Global Forest
+              Change v1.11 dataset, which is produced from Landsat 7 ETM+ and
+              Landsat 8 OLI time-series imagery at 30-metre resolution. NDVI
+              trends are derived from MODIS Terra MOD13Q1 vegetation indices.
+              Protected area boundaries use the WDPA (World Database on
+              Protected Areas) from UNEP-WCMC. Indigenous territory boundaries
+              sourced from RAISG (Amazon Network of Georeferenced
+              Socio-Environmental Information).
+            </p>
+          </div>
+
+          <div class="about-card">
+            <div class="about-icon">⚙️</div>
+            <h3>Methodology</h3>
+            <p>
+              Forest cover is defined as tree canopy closure ≥ 30% for trees >5
+              m tall, consistent with the FAO forest definition. Annual loss
+              events are mapped where canopy cover transitions from >30% to
+              &lt;30% within a calendar year. Deforestation drivers are
+              classified using the Curtis et al. (2018) proximate driver
+              classification applied via random forest on Landsat spectral and
+              contextual features. NDVI anomalies are computed relative to the
+              2000–2004 baseline climatology.
+            </p>
+          </div>
+
+          <div class="about-card">
+            <div class="about-icon">💻</div>
+            <h3>Technology Stack</h3>
+            <ul class="tech-list">
+              <li>
+                <strong>Map engine:</strong> Leaflet.js 1.9 + custom raster tile
+                overlays
+              </li>
+              <li>
+                <strong>Charts:</strong> Chart.js 4.4 with annotation plugin
+              </li>
+              <li>
+                <strong>Geospatial data:</strong> GeoJSON / TopoJSON vector
+                layers
+              </li>
+              <li>
+                <strong>Backend (production):</strong> Flask + GeoServer WMS/WFS
+              </li>
+              <li>
+                <strong>Raster processing:</strong> Python (rasterio, numpy,
+                xarray)
+              </li>
+              <li>
+                <strong>Tile generation:</strong> gdal2tiles / rio-cogeo COG
+                pipeline
+              </li>
+              <li>
+                <strong>Styling:</strong> Custom CSS Grid layout, no framework
+              </li>
+            </ul>
+          </div>
+
+          <div class="about-card">
+            <div class="about-icon">📊</div>
+            <h3>Key Findings</h3>
+            <p>
+              Between 2000 and 2024, the Brazilian Amazon lost approximately
+              <strong>450,000 km²</strong> of forest cover — an area larger than
+              California. The peak deforestation rate occurred in 2004 (~27,700
+              km²/yr) and again in 2021 (~13,100 km²/yr). Cattle ranching and
+              soy agriculture account for ~73% of all attributed forest loss.
+              Protected areas and indigenous territories continue to demonstrate
+              significantly lower deforestation rates compared to unprotected
+              zones.
+            </p>
+          </div>
+        </div>
+
+        <div class="about-citations">
+          <h3>References</h3>
+          <ul>
+            <li>
+              Hansen, M.C. et al. (2013). High-Resolution Global Maps of
+              21st-Century Forest Cover Change. <em>Science</em>, 342(6160),
+              850–853.
+            </li>
+            <li>
+              Curtis, P.G. et al. (2018). Classifying drivers of global forest
+              loss. <em>Science</em>, 361(6407), 1108–1111.
+            </li>
+            <li>
+              PRODES/INPE Brazilian Amazon Deforestation Monitoring Programme,
+              annual data 2000–2024.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════════════════════════ -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+    <script src="js/data_loader.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
